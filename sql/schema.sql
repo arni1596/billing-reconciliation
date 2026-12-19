@@ -1,0 +1,13 @@
+CREATE TABLE account(id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE opportunity(id integer PRIMARY KEY, account_id integer REFERENCES account);
+CREATE TABLE quote(id integer PRIMARY KEY, opportunity_id integer REFERENCES opportunity);
+CREATE TABLE quote_line(id integer PRIMARY KEY, quote_id integer REFERENCES quote, amount numeric(12,2) NOT NULL);
+CREATE TABLE contract(id integer PRIMARY KEY, quote_id integer REFERENCES quote, frequency text NOT NULL, standard boolean NOT NULL);
+CREATE TABLE amendment(id integer PRIMARY KEY, contract_id integer REFERENCES contract, monthly_delta numeric(12,2), effective_on date, approved boolean NOT NULL);
+CREATE TABLE sales_order(id integer PRIMARY KEY, contract_id integer REFERENCES contract);
+CREATE TABLE order_line(id integer PRIMARY KEY, order_id integer REFERENCES sales_order, quote_line_id integer REFERENCES quote_line, amount numeric(12,2));
+CREATE TABLE billing_schedule(id integer PRIMARY KEY, order_line_id integer REFERENCES order_line, frequency text, period_start date, period_end date, CHECK(period_end>period_start));
+CREATE TABLE usage_charge(id integer PRIMARY KEY, order_id integer REFERENCES sales_order, amount numeric(12,2), verified boolean);
+CREATE TABLE invoice(id integer PRIMARY KEY, order_id integer REFERENCES sales_order, posted boolean NOT NULL);
+CREATE TABLE invoice_line(id integer PRIMARY KEY, invoice_id integer REFERENCES invoice, order_line_id integer REFERENCES order_line, usage_id integer REFERENCES usage_charge, charge_ref text, kind text, amount numeric(12,2));
+CREATE TABLE credit_adjustment(id integer PRIMARY KEY, invoice_line_id integer REFERENCES invoice_line, amount numeric(12,2) CHECK(amount>0), posted boolean NOT NULL);

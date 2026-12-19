@@ -1,0 +1,17 @@
+scenario,expected,actual,passed
+Clean order remains unflagged,0,0,t
+No unexpected exceptions,12,12,t
+Posted history remains intact,320.00 / 100.00,320.00 / 100.00,t
+Posted net,220.00,220.00,t
+R01 order 1,confirmed / 25 / human approval,confirmed / 25.00 / human approval,t
+R02 order 2,confirmed / unquantified / human approval,confirmed / unquantified / human approval,t
+R03 order 3,confirmed / 10 / human approval,confirmed / 10.00 / human approval,t
+R04 order 11,potential / unquantified / unresolved,potential / unquantified / unresolved,t
+R04 order 4,confirmed / 42 / human approval,confirmed / 42.00 / human approval,t
+R05 order 5,potential / 100 / human approval,potential / 100.00 / human approval,t
+R06 order 6,confirmed / unquantified / human approval,confirmed / unquantified / human approval,t
+R07 order 7,informational / unquantified / auto classify,informational / unquantified / auto classify,t
+R08 order 8,potential / unquantified / unresolved,potential / unquantified / unresolved,t
+R09 order 9,informational / unquantified / auto classify,informational / unquantified / auto classify,t
+R10 order 10,potential / unquantified / unresolved,potential / unquantified / unresolved,t
+R10 order 13,potential / unquantified / unresolved,potential / unquantified / unresolved,t
