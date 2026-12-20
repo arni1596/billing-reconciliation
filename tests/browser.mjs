@@ -1,6 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-const b=await chromium.launch();
+import bundledChromium from '@sparticuz/chromium';
+const b=await chromium.launch({executablePath:await bundledChromium.executablePath(),args:bundledChromium.args});
 try{
  for(const width of [1440,390]){
   const p=await b.newPage({viewport:{width,height:900}});
