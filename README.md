@@ -1,6 +1,30 @@
-# Quote-to-Invoice Exception Intelligence
+# Billing reconciliation
 
 A fictional revenue operations investigation that compares approved quote and contract terms with orders, billing schedules, usage, posted invoices, and credits. PostgreSQL produces an evidence queue and checks that posted amounts reconcile. The pipeline uses a disposable database and rolls back its transaction.
+
+
+The original SQL study found 12 issues across 13 fictional orders, including five confirmed discrepancies.
+
+```mermaid
+flowchart LR
+  A[Sample charges and invoices] --> B[Input and identity controls]
+  B --> C[Charge reconciliation]
+  C --> D[Review queue and audit trace]
+```
+
+## Interactive charge review
+
+Run the small browser demo locally (Node 20+ for tests):
+
+```sh
+node --test tests/engine.test.mjs
+python -m http.server 8765
+# Open http://localhost:8765/web/
+```
+
+Load clean or failing fictional charges, inspect discrepancies, and drop a posted invoice to prove the ingestion manifest detects missing records. The browser uses integer minor units, keeps currencies separate, and accepts no real customer data. The audit trace records fixture loads, input removal, control results, rule IDs and review decisions. It resets on fixture load and is not a durable audit log. Review decisions are session-only; the browser demonstration covers five charge-level checks, not every rule in the original PostgreSQL contract study.
+
+## Original PostgreSQL investigation
 
 ## Review the case
 
