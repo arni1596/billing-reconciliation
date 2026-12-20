@@ -8,3 +8,13 @@ test('duplicate and invalid monetary values rejected',()=>{let d=sample(2);d.pos
 test('orphan invoices are findings',()=>{let d=sample(2);d.posted[0].charge='missing';assert.equal(reconcile(d).findings[0].rule,'Orphan invoice');});
 test('currency totals never combine unlike currencies',()=>{let d=sample(12,true);let r=reconcile(d);assert.equal(r.totals.EUR.posted,d.posted.find(x=>x.currency==='EUR').amount);});
 test('deterministic scaled fixture and lossless identity',()=>{let d=sample(5000,true);assert.deepEqual(d,sample(5000,true));assert.equal(reconcile(d).findings.length,4);assert.equal(verifyManifest(d.posted.map(x=>x.id),d.posted).passed,true);});
+
+test('partial invoice and repeated manifest IDs remain distinct failures', () => {
+  const data = sample(2);
+  data.posted[0].amount -= 125;
+  const result = reconcile(data);
+  assert.equal(result.findings[0].ruleId, 'AMOUNT_MISMATCH');
+  assert.equal(result.totals.USD.expected - result.totals.USD.posted, 125);
+  const duplicates = [data.posted[0], {...data.posted[0]}];
+  assert.equal(verifyManifest(data.posted.map(row => row.id), duplicates).passed, false);
+});
