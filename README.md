@@ -1,6 +1,21 @@
-# Quote-to-Invoice Exception Intelligence
+# Billing reconciliation
 
 A fictional revenue operations investigation that compares approved quote and contract terms with orders, billing schedules, usage, posted invoices, and credits. PostgreSQL produces an evidence queue and checks that posted amounts reconcile. The pipeline uses a disposable database and rolls back its transaction.
+
+
+## Interactive charge review
+
+Run the small browser demo locally (Node 20+ for tests):
+
+```sh
+node --test tests/engine.test.mjs
+python -m http.server 8765
+# Open http://localhost:8765/web/
+```
+
+Load clean or failing fictional charges, inspect discrepancies, and drop a posted invoice to prove the ingestion manifest detects missing records. The browser uses integer minor units, keeps currencies separate, and accepts no real customer data. Review decisions are session-only; the browser demonstration covers five charge-level checks, not every rule in the original PostgreSQL contract study.
+
+## Original PostgreSQL investigation
 
 ## Review the case
 
