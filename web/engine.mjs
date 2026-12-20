@@ -6,10 +6,11 @@ export function sample(count=12, broken=false) {
   if(broken&&count>=4){posted[0]={...posted[0],amount:posted[0].amount+250};posted[1]={...posted[1],currency:'EUR'};posted.splice(2,1);posted.push({...posted[2],id:'INV-DUPLICATE'});}
   return {charges,posted};
 }
+export const ruleIds = Object.freeze({"Orphan invoice":"ORPHAN_INVOICE","Missing invoice":"MISSING_INVOICE","Currency mismatch":"CURRENCY_MISMATCH","Repeated charge":"REPEATED_CHARGE","Amount mismatch":"AMOUNT_MISMATCH"});
 export function reconcile({charges,posted}) {
   if(!Array.isArray(charges)||!Array.isArray(posted)) throw Error('Expected charges and posted arrays');
   const chargeMap=new Map(),invoiceIds=new Set(),byCharge=new Map(),findings=[];
-  const add=(charge,rule,expected,actual,detail,currency)=>findings.push({charge,rule,expected,actual,detail,currency});
+  const add=(charge,rule,expected,actual,detail,currency)=>findings.push({charge,rule,expected,actual,detail,currency,ruleId:ruleIds[rule]});
   const money=x=>Number.isSafeInteger(x)&&x>=0&&x<=1e10;
   const validCurrency=x=>typeof x==='string'&&/^[A-Z]{3}$/.test(x);
   for(const c of charges){
