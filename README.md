@@ -5,8 +5,8 @@ This tool takes fictional quote, contract, order, usage, invoice, and credit rec
 ## Run It Locally
 
 ```sh
-git clone https://github.com/arni1596/quote-to-invoice-exception-intelligence.git
-cd quote-to-invoice-exception-intelligence && python3 -m pip install pytest
+git clone https://github.com/arni1596/billing-reconciliation.git
+cd billing-reconciliation && python3 -m pip install pytest
 python3 -m pytest test_reports.py -q && node --test tests/engine.test.mjs
 ```
 
