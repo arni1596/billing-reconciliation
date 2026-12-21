@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from contextlib import contextmanager
 import csv
+import os
 from pathlib import Path
 import shutil
 import socket
@@ -22,6 +23,24 @@ QUERIES = {
         FROM exceptions CROSS JOIN reconciliation GROUP BY posted_gross,posted_credits""",
     "uat": "SELECT * FROM uat ORDER BY scenario",
 }
+
+
+def resolve_psql(psql):
+    """Debian/Ubuntu install psql as a wrapper; initdb and pg_ctl live in the versioned bindir."""
+    candidate = Path(psql)
+    suffix = candidate.suffix
+    if candidate.with_name(f"initdb{suffix}").exists() and candidate.with_name(f"pg_ctl{suffix}").exists():
+        return candidate
+    pg_config = shutil.which("pg_config")
+    if pg_config:
+        bindir = Path(subprocess.check_output([pg_config, "--bindir"], text=True, encoding="utf-8").strip())
+        resolved = bindir / f"psql{suffix or ('.exe' if os.name == 'nt' else '')}"
+        if resolved.exists():
+            return resolved
+    matches = sorted(Path("/usr/lib/postgresql").glob("*/bin/psql"))
+    if matches:
+        return matches[-1]
+    raise RuntimeError(f"Could not find initdb and pg_ctl next to {psql}")
 
 
 def call(args, label, quiet=False):
@@ -50,9 +69,12 @@ def local_postgres(psql, staging):
         port = listener.getsockname()[1]
     try:
         launch_log = staging / "pg_ctl.log"
+        # Non-root users often cannot create the default /var/run/postgresql lock file.
+        socket_dir = f' -k "{staging}"' if os.name != "nt" else ""
         with launch_log.open("wb") as stream:
             started = subprocess.run(
-                [str(ctl), "-D", str(db), "-l", str(log), "-w", "start", "-o", f"-h 127.0.0.1 -p {port}"],
+                [str(ctl), "-D", str(db), "-l", str(log), "-w", "start",
+                 "-o", f"-h 127.0.0.1 -p {port}{socket_dir}"],
                 stdout=stream, stderr=subprocess.STDOUT, timeout=70,
             )
         if started.returncode:
@@ -98,4 +120,4 @@ if __name__ == "__main__":
     parser.add_argument("--psql", default=shutil.which("psql"), required=shutil.which("psql") is None)
     parser.add_argument("--output", default=ROOT / "outputs", type=Path)
     args = parser.parse_args()
-    run(Path(args.psql).resolve(), args.output)
+    run(resolve_psql(args.psql), args.output)

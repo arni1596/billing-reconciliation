@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .env
+node_modules/
+billing-demo.png
+package-lock.json

@@ -31,6 +31,28 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(cell.findtext("x:f", namespaces=NS), f"Reconciliation!{chr(65 + index)}2", key)
             self.assertEqual(cell.findtext("x:v", namespaces=NS), value, key)
 
+    def test_unquantified_and_credit_rows_keep_blank_or_zero_exposure(self):
+        findings = { (row["order_id"], row["rule"]): row for row in records("exceptions") }
+        missing_amount = findings[("10", "R10")]
+        self.assertEqual(missing_amount["exposure"], "")
+        self.assertEqual(missing_amount["disposition"], "unresolved")
+
+        unverified_usage = findings[("11", "R04")]
+        self.assertEqual(unverified_usage["exposure"], "")
+        self.assertEqual(unverified_usage["certainty"], "potential")
+
+        retained_credit = findings[("9", "R09")]
+        self.assertEqual(retained_credit["certainty"], "informational")
+        summary = records("summary")[0]
+        self.assertEqual(summary["posted_credits"], "100.00")
+        self.assertEqual(summary["posted_net"], "220.00")
+
+    def test_duplicate_charge_reference_stays_potential(self):
+        duplicate = next(row for row in records("exceptions") if row["rule"] == "R05")
+        self.assertEqual(duplicate["order_id"], "5")
+        self.assertEqual(duplicate["exposure"], "100.00")
+        self.assertEqual(duplicate["certainty"], "potential")
+
 
 if __name__ == "__main__":
     unittest.main()

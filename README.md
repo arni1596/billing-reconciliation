@@ -1,53 +1,40 @@
-# Billing reconciliation
+# Quote-to-invoice exception review
 
-A fictional revenue operations investigation that compares approved quote and contract terms with orders, billing schedules, usage, posted invoices, and credits. PostgreSQL produces an evidence queue and checks that posted amounts reconcile. The pipeline uses a disposable database and rolls back its transaction.
+This tool takes fictional quote, contract, order, usage, invoice, and credit records and outputs a queue of billing exceptions plus a posted-amount reconciliation. It exists so a reviewer can see which charges do not match approved terms before anyone edits posted history.
 
-
-The original SQL study found 12 issues across 13 fictional orders, including five confirmed discrepancies.
-
-```mermaid
-flowchart LR
-  A[Sample charges and invoices] --> B[Input and identity controls]
-  B --> C[Charge reconciliation]
-  C --> D[Review queue and audit trace]
-```
-
-## Interactive charge review
-
-Run the small browser demo locally (Node 20+ for tests):
+## Run It Locally
 
 ```sh
-node --test tests/engine.test.mjs
-python -m http.server 8765
-# Open http://localhost:8765/web/
+git clone https://github.com/arni1596/quote-to-invoice-exception-intelligence.git
+cd quote-to-invoice-exception-intelligence && python3 -m pip install pytest
+python3 -m pytest test_reports.py -q && node --test tests/engine.test.mjs
 ```
 
-Load clean or failing fictional charges, inspect discrepancies, and drop a posted invoice to prove the ingestion manifest detects missing records. The browser uses integer minor units, keeps currencies separate, and accepts no real customer data. The audit trace records fixture loads, input removal, control results, rule IDs and review decisions. It resets on fixture load and is not a durable audit log. Review decisions are session-only; the browser demonstration covers five charge-level checks, not every rule in the original PostgreSQL contract study.
+The committed CSVs and workbook are enough for those tests. Regenerating them needs PostgreSQL `psql`, `initdb`, and `pg_ctl` on PATH or via `--psql`, then `python3 run.py`. The browser demo is `python3 -m http.server 8765` and `http://localhost:8765/web/`.
 
-## Original PostgreSQL investigation
+## How It Works & Trade-offs
 
-## Review the case
+- `run.py` starts a throwaway PostgreSQL cluster on loopback, loads `sql/schema.sql` and `sql/fixtures.sql`, runs the views in `sql/rules.sql`, and fails if `sql/uat.sql` disagrees with the expected 16 scenarios. The transaction rolls back; source rows are not rewritten.
+- Rules R01–R10 flag quote/order amount drift, schedule frequency, mid-period amendment proration, uninvoiced usage, repeated charge references, missing schedules, zero-dollar quotes, non-standard terms, retained credits, and missing or contradictory order evidence. Confirmed exposure on the sample is $77; a possible duplicate adds $100 of potential exposure. Posted gross $320 minus $100 credits equals $220 net.
+- Proration uses elapsed calendar days in the recorded period and excludes the period-end date. It assumes one amendment charge and an explicit `amendment-<id>` reference. Tax, multi-currency SQL, effective-dated rate history, and credits matched back to charges are out of scope.
+- The browser engine in `web/engine.mjs` stores money as integer minor units, keeps currency totals separate, and rejects duplicate invoice IDs, blank IDs, non-integer amounts, and negative posted amounts. A partial payment shows up as an amount mismatch. Review decisions live in the page session only.
+- `workbook.py` writes `.xlsx` with the standard library. Formula cells on Overview point at the Reconciliation sheet so a reviewer can trace the headline totals.
+- At larger volume the SQL runs as one transaction in a local cluster, the browser holds the full charge list in memory, and duplicate detection groups on charge reference plus amount. None of those paths paginate, stream, or lock against concurrent billing posts.
 
-- [Visual exception queue](https://arni1596.github.io/projects/q2i-review/)
-- [Executive workbook](outputs/q2i_review.xlsx) with formulas linked to the reconciliation tab
-- [Exception findings](outputs/exceptions.csv), [reconciliation](outputs/summary.csv), and [executed UAT](outputs/uat.csv)
-- [Business requirements, relationship diagram and traceability](docs/requirements.md)
-- [Investigation and decision framework](docs/investigation.md)
+## Verification
 
-The sample exposes 12 findings across 13 fictional orders. Five discrepancies are confirmed, five are potential, and two are informational. The confirmed amounts total $77 in absolute differences. A possible duplicate adds $100 of potential exposure, measured before any credit matching. These amounts describe flags for review. Posted gross charges of $320 and $100 of credits reconcile to $220 net.
+```
+$ python3 run.py
+16 PostgreSQL UAT scenarios passed.
 
-## Reproduce
+$ python3 -m pytest test_reports.py -q
+....                                                                     [100%]
+4 passed in 0.01s
 
-Use Python 3.10 or later and the PostgreSQL command-line binaries. From the repository root:
-
-```powershell
-python run.py --psql 'C:/Program Files/PostgreSQL/18/bin/psql.exe'
+$ node --test tests/engine.test.mjs
+# tests 11
+# pass 11
+# fail 0
 ```
 
-Use your PostgreSQL installation path on other platforms. The runner builds a temporary, loopback-only PostgreSQL instance, loads [fictional SQL fixtures](sql/fixtures.sql), runs [the rules](sql/rules.sql), and fails on any mismatch between expected and actual [UAT results](sql/uat.sql). Successful runs generate the CSVs, workbook, and portable HTML review. Dollar amounts use USD. The source tables and posted history are never patched by the evaluator.
-
-## Provenance and limitations
-
-The fixture SQL was authored for this independent simulation. Customer names, identifiers, prices, dates and financial evidence are fictional. The schema is generic and the project has no Salesforce dependency. Ishani specified the workflow, business exceptions and review safeguards. AI assisted with implementation, documentation and testing.
-
-The proration rule uses elapsed calendar days within the recorded period and excludes the period-end date. It assumes one represented amendment charge and an explicit reference. A production design would need effective-dated rate history, tax, currencies, verified posting keys, credits matched to charges and controls for multiple amendments. Rules cover only the documented scenarios.
+Live demo: [https://arni1596.github.io/projects/q2i-review/](https://arni1596.github.io/projects/q2i-review/)
