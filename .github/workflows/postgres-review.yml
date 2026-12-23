@@ -1,0 +1,19 @@
+name: PostgreSQL intake and billing checks
+on:
+  push:
+  pull_request:
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run reconciliation and intake on installed PostgreSQL
+        run: |
+          PSQL="$(find /usr/lib/postgresql -path '*/bin/psql' | sort -V | tail -n 1)"
+          test -x "$PSQL"
+          python run.py --psql "$PSQL" --output "$RUNNER_TEMP/billing"
+          python run_intake.py --psql "$PSQL"
+          python -m unittest -v
