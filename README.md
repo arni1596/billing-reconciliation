@@ -38,3 +38,5 @@ $ node --test tests/engine.test.mjs
 ```
 
 Live demo: [https://arni1596.github.io/projects/q2i-review/](https://arni1596.github.io/projects/q2i-review/)
+
+The [lead-to-account review](docs/intake.md) extends the investigation upstream. It reproduces six routing, data-quality and conversion findings from six fictional leads, including one clean conversion, and tests recovery after a rolled-back run. The billing and intake findings are separate evidence queues; no billing discrepancy is attributed to a lead without a verified record link.
