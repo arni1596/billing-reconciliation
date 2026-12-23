@@ -8,6 +8,7 @@ import shutil
 import socket
 import subprocess
 from tempfile import TemporaryDirectory
+from time import sleep
 
 from workbook import write_workbook
 from demo import render_demo
@@ -83,6 +84,15 @@ def local_postgres(psql, staging):
     finally:
         if (db / "postmaster.pid").exists():
             call([str(ctl), "-D", str(db), "-w", "-m", "fast", "stop"], "PostgreSQL shutdown", quiet=True)
+        # Windows can retain the launch handle briefly after the server stops.
+        for attempt in range(25):
+            try:
+                launch_log.unlink(missing_ok=True)
+                break
+            except PermissionError:
+                if attempt == 24:
+                    raise
+                sleep(0.2)
 
 
 def quoted_path(path):
