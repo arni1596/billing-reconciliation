@@ -15,6 +15,7 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y postgresql postgresql-client
       - run: python3 run.py
+      - run: python3 scripts/verify_workbench.py --psql "$(find /usr/lib/postgresql -path '*/bin/psql' | sort -V | tail -n 1)"
       - run: python3 -m pip install pytest
       - run: python3 -m pytest test_reports.py -q
   check:
@@ -25,13 +26,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/engine.test.mjs
+      - run: node --test tests/engine.test.mjs tests/workbench.test.mjs
       - run: npm install --no-save --no-package-lock playwright@1.55.0 @sparticuz/chromium@140.0.0
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 &
           for i in {1..15}; do curl -fsS http://127.0.0.1:8765/web/ >/dev/null && break; sleep 1; done
           node tests/browser.mjs
+          node tests/workbench-browser.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: billing-demo
-          path: billing-demo.png
+          path: |
+            billing-demo.png
+            billing-workbench.png

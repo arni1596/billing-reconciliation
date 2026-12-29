@@ -1,4 +1,12 @@
-# Quote-to-invoice exception review
+# Billing Exception Workbench
+
+[Open the interactive workbench](https://arni1596.github.io/projects/billing-reconciliation/workbench/) · [Resolution playbook](docs/RESOLUTION_PLAYBOOK.md) · [Design decisions](docs/DECISIONS.md)
+
+A billing analyst needs evidence that a proposed correction actually reconciles, not just a flag or a status button. The workbench pairs an expanded 12-record fixture, a 15-record synthetic stress fixture and a seeded 50,000-record simulation with an evidence inspector, approval/application steps, rule-specific re-verification and a downloadable Excel workpaper. Original posted amounts are preserved. All data is fictional; session events and approvals are simulation-only.
+
+Run `python3 -m http.server 8765` and open `http://localhost:8765/web/workbench/`. Verify with `node --test tests/engine.test.mjs tests/workbench.test.mjs` and `python3 scripts/verify_workbench.py`. For independent PostgreSQL parity, pass `--psql /path/to/psql` to the latter. The browser cannot query PostgreSQL on static GitHub Pages. The original 16-case $77 fixture and its workbook remain unchanged below.
+
+## Original quote-to-invoice exception review
 
 This tool takes fictional quote, contract, order, usage, invoice, and credit records and outputs a queue of billing exceptions plus a posted-amount reconciliation. It exists so a reviewer can see which charges do not match approved terms before anyone edits posted history.
 
@@ -37,6 +45,6 @@ $ node --test tests/engine.test.mjs
 # fail 0
 ```
 
-Live demo: [https://arni1596.github.io/projects/q2i-review/](https://arni1596.github.io/projects/q2i-review/)
+Original SQL fixture: [https://arni1596.github.io/projects/q2i-review/](https://arni1596.github.io/projects/q2i-review/)
 
 The [lead-to-account review](docs/intake.md) extends the investigation upstream. It reproduces six routing, data-quality and conversion findings from six fictional leads, including one clean conversion, and tests recovery after a rolled-back run. The billing and intake findings are separate evidence queues; no billing discrepancy is attributed to a lead without a verified record link.
