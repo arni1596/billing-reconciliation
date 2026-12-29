@@ -26,3 +26,9 @@ test('tie-out is source-derived, pending stays open, only verified amount moves 
  w=verifyCase(applied(w,c,'Credit memo',-500),c,r);ws.set(c.id,w);
  const after=controlTieOut(rec.cases,ws);assert.equal(after.all.net,before.net-1000);assert.equal(after.all.absolute,before.absolute-1000);assert.equal(after.all.closedMagnitude,1000);assert.equal(w.proposals.length,2);assert.equal(w.applied.length,2);
 });
+
+test('duplicate fixture has matching quote, order, expected and scheduled amounts',()=>{
+ const [r,c]=get('DUPLICATE');
+ assert.equal(r.quoteAmount,500000);assert.equal(r.orderAmount,500000);assert.equal(r.scheduled,500000);
+ assert.equal(c.expected,500000);assert.equal(c.posted,1000000);assert.equal(c.variance,500000);
+});
