@@ -61,7 +61,7 @@ BEGIN
  INSERT INTO wb_adjustment_events(case_id,event_type,action,amount_minor,owner_team,reason)
  VALUES(target,'proposed','Credit memo',-v,'Billing Ops','test proposal');
  SELECT status INTO state FROM wb_resolution WHERE id=target;
- IF state<>'Detected' THEN RAISE EXCEPTION 'Proposal changed source residual'; END IF;
+ IF state<>'Pending Verification' THEN RAISE EXCEPTION 'Proposal did not enter pending state'; END IF;
  INSERT INTO wb_adjustment_events(case_id,event_type,action,amount_minor,owner_team,reason)
  VALUES(target,'applied','Credit memo',-v/2,'Billing Ops','test partial');
  SELECT status INTO state FROM wb_resolution WHERE id=target;
@@ -69,7 +69,11 @@ BEGIN
  INSERT INTO wb_adjustment_events(case_id,event_type,action,amount_minor,owner_team,reason)
  VALUES(target,'applied','Credit memo',-(v-v/2),'Billing Ops','test final');
  SELECT status INTO state FROM wb_resolution WHERE id=target;
- IF state<>'Verified Closed' THEN RAISE EXCEPTION 'Exact correction did not close'; END IF;
+ IF state<>'Pending Verification' THEN RAISE EXCEPTION 'Closed before verification'; END IF;
+ INSERT INTO wb_adjustment_events(case_id,event_type,action,amount_minor,owner_team,reason)
+ VALUES(target,'verified','Credit memo',0,'Billing Ops','rerun');
+ SELECT status INTO state FROM wb_resolution WHERE id=target;
+ IF state<>'Verified Closed' THEN RAISE EXCEPTION 'Exact correction did not close after verification'; END IF;
 END $$;
 """,encoding='utf-8')
                 call([str(resolve_psql(psql)),'-Xq','-v','ON_ERROR_STOP=1','-d',dsn,'-f',str(checks)],'Workbench PostgreSQL closure checks')

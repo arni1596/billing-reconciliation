@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,enterprise,stress,detect,evaluate,reconcile,prorate,newWorkflow,investigate,propose,approve,apply,verifyCase} from '../web/workbench/model.mjs';
+import {fixture,enterprise,stress,detect,evaluate,reconcile,prorate,newWorkflow,investigate,propose,approve,apply,verifyCase,controlTieOut} from '../web/workbench/model.mjs';
 const get=kind=>{let r=fixture().find(r=>r.label===kind);return [r,detect(r)];};
 const draft=(w,c,action,amount,reference='',approval='')=>propose(w,c,{action,amount,reference,note:'Reviewed source',owner:c.owner,approval});
 const applied=(w,c,action,amount,reference='',approval='')=>apply(approve(draft(w,c,action,amount,reference,approval)));
@@ -13,3 +13,16 @@ test('ramp correction requires both invoice delta and schedule evidence',()=>{co
 test('credit and receivables require their own actions',()=>{for(const [k,action] of [['CREDIT','Apply open credit'],['RECEIVABLE','Record payment']]){const [r,c]=get(k);let w=investigate(newWorkflow(c));assert.throws(()=>draft(w,c,'Credit memo',-100));w=verifyCase(applied(w,c,action,Math.abs(c.variance)),c,r);assert.equal(w.status,'Verified Closed');}});
 test('policy write-off requires explicit approval and threshold',()=>{const [r,c]=get('ROUNDING');const w=investigate(newWorkflow(c));assert.throws(()=>draft(w,c,'Policy write-off',-c.variance));assert.throws(()=>draft(w,c,'Policy write-off',-501,'','APPROVAL'));assert.equal(verifyCase(applied(w,c,'Policy write-off',-c.variance,'','APPROVAL'),c,r).status,'Verified Closed');});
 test('synthetic hand-authored stress evaluation reports all counts',()=>{const e=evaluate(stress());assert.equal(e.tp+e.tn+e.fn+e.fp,stress().length);assert.equal(e.fn,0);assert.equal(e.fp,0);});
+
+test('tie-out is source-derived, pending stays open, only verified amount moves to closed',()=>{
+ const rec=reconcile(fixture()),ws=new Map(rec.cases.map(c=>[c.id,newWorkflow(c)])),[r,c]=get('PRORATION');
+ const before=controlTieOut(rec.cases,ws).all;
+ assert.equal(before.net,rec.cases.reduce((a,c)=>a+(c.variance??0),0));
+ assert.equal(before.absolute,rec.cases.reduce((a,c)=>a+Math.abs(c.variance??0),0));
+ let w=draft(investigate(ws.get(c.id)),c,'Credit memo',-500);ws.set(c.id,w);
+ assert.equal(w.status,'Pending Verification');assert.equal(w.proposals.length,1);assert.deepEqual(controlTieOut(rec.cases,ws).all,before);
+ w=apply(approve(w));ws.set(c.id,w);assert.deepEqual(controlTieOut(rec.cases,ws).all,before);
+ w=verifyCase(w,c,r);ws.set(c.id,w);assert.equal(controlTieOut(rec.cases,ws).all.absolute,before.absolute-500);
+ w=verifyCase(applied(w,c,'Credit memo',-500),c,r);ws.set(c.id,w);
+ const after=controlTieOut(rec.cases,ws);assert.equal(after.all.net,before.net-1000);assert.equal(after.all.absolute,before.absolute-1000);assert.equal(after.all.closedMagnitude,1000);assert.equal(w.proposals.length,2);assert.equal(w.applied.length,2);
+});

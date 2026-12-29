@@ -4,7 +4,7 @@
 
 A billing analyst needs evidence that a proposed correction actually reconciles, not just a flag or a status button. The workbench pairs an expanded 12-record fixture, a 15-record synthetic stress fixture and a seeded 50,000-record simulation with an evidence inspector, approval/application steps, rule-specific re-verification and a downloadable Excel workpaper. Original posted amounts are preserved. All data is fictional; session events and approvals are simulation-only.
 
-Run `python3 -m http.server 8765` and open `http://localhost:8765/web/workbench/`. Verify with `node --test tests/engine.test.mjs tests/workbench.test.mjs` and `python3 scripts/verify_workbench.py`. For independent PostgreSQL parity, pass `--psql /path/to/psql` to the latter. The browser cannot query PostgreSQL on static GitHub Pages. The original 16-case $77 fixture and its workbook remain unchanged below.
+Generate the self-contained Pages artifact with `node scripts/build_workbench.mjs` (CI checks it is current). The embedded baseline is available before JavaScript executes; no workbench asset fetches are required. Run `python3 -m http.server 8765` and open `http://localhost:8765/web/workbench/`. Verify with `node --test tests/engine.test.mjs tests/workbench.test.mjs` and `python3 scripts/verify_workbench.py`. For independent PostgreSQL parity, pass `--psql /path/to/psql` to the latter. The browser cannot query PostgreSQL on static GitHub Pages. The original 16-case $77 fixture and its workbook remain unchanged below.
 
 ## Original quote-to-invoice exception review
 

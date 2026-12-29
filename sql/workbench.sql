@@ -43,7 +43,7 @@ SELECT *,CASE
  END rule FROM wb_expected
 )
 SELECT id,rule,CASE rule
- WHEN 'EVIDENCE' THEN NULL WHEN 'FREQUENCY' THEN NULL
+ WHEN 'EVIDENCE' THEN CASE WHEN a.evidence_ok THEN 0 END WHEN 'FREQUENCY' THEN CASE WHEN a.frequency_ok THEN 0 END
  WHEN 'ORDER' THEN order_amount-quote_amount WHEN 'CREDIT' THEN credit_applied-credit_issued
  WHEN 'RECEIVABLE' THEN unpaid ELSE effective_posted-expected END::bigint variance,
  expected::bigint expected,effective_posted::bigint posted
@@ -54,7 +54,7 @@ CREATE TABLE wb_adjustment_events(
  event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  case_id text NOT NULL, event_type text NOT NULL CHECK(event_type IN ('proposed','approved','applied','verified')),
  action text NOT NULL, amount_minor bigint NOT NULL, owner_team text NOT NULL,
- reason text NOT NULL CHECK(length(trim(reason))>0), source_reference text,
+ reason text NOT NULL CHECK(length(trim(reason))>0), reason_code text NOT NULL DEFAULT 'OTHER' CHECK(length(trim(reason_code))>0), source_reference text,
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
@@ -70,23 +70,28 @@ WITH applied AS (
  bool_or(action='Correct schedule frequency' AND source_reference=n.payload->>'expectedFrequency') frequency_ok,
  bool_or(action='Correct scheduled rate' AND source_reference='rate:'||f.expected::text) rate_ok,
  bool_or(action='Supply source evidence' AND source_reference=n.payload->>'contract') evidence_ok,
- count(*) event_count
+ max(event_id) last_applied
  FROM wb_adjustment_events e JOIN wb_source n ON n.payload->>'id'=e.case_id
  JOIN wb_findings f ON f.id=e.case_id
  WHERE event_type='applied' GROUP BY case_id
+), activity AS (
+ SELECT case_id, max(event_id) FILTER (WHERE event_type='verified') last_verified,
+ max(event_id) FILTER (WHERE event_type='proposed') last_proposed
+ FROM wb_adjustment_events GROUP BY case_id
 ), residuals AS (
- SELECT f.*,a.event_count,
+ SELECT f.*,a.last_applied,x.last_verified,x.last_proposed,
  CASE f.rule WHEN 'ORDER' THEN f.variance-coalesce(a.order_delta,0)
  WHEN 'CREDIT' THEN f.variance+coalesce(a.credit_delta,0)
  WHEN 'RECEIVABLE' THEN f.variance-coalesce(a.payment_delta,0)
- WHEN 'EVIDENCE' THEN NULL WHEN 'FREQUENCY' THEN NULL
+ WHEN 'EVIDENCE' THEN CASE WHEN a.evidence_ok THEN 0 END WHEN 'FREQUENCY' THEN CASE WHEN a.frequency_ok THEN 0 END
  ELSE f.variance+coalesce(a.invoice_delta,0) END residual,
  coalesce(a.frequency_ok,false) frequency_ok,coalesce(a.evidence_ok,false) evidence_ok,
  (n.scheduled=f.expected OR coalesce(a.rate_ok,false)) schedule_ok
- FROM wb_findings f JOIN wb_normalized n USING(id) LEFT JOIN applied a ON a.case_id=f.id
+ FROM wb_findings f JOIN wb_normalized n USING(id) LEFT JOIN applied a ON a.case_id=f.id LEFT JOIN activity x ON x.case_id=f.id
 )
 SELECT id,rule,residual,
- CASE WHEN event_count IS NULL THEN 'Detected'
+ CASE WHEN last_proposed IS NULL AND last_applied IS NULL THEN 'Detected'
+ WHEN last_verified IS NULL OR last_applied IS NULL OR last_verified < last_applied OR last_verified < coalesce(last_proposed,0) THEN 'Pending Verification'
  WHEN rule='FREQUENCY' AND frequency_ok THEN 'Verified Closed'
  WHEN rule='EVIDENCE' AND evidence_ok THEN 'Verified Closed'
  WHEN residual=0 AND (rule<>'RAMP' OR schedule_ok) THEN 'Verified Closed'
