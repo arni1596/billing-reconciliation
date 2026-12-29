@@ -43,7 +43,7 @@ SELECT *,CASE
  END rule FROM wb_expected
 )
 SELECT id,rule,CASE rule
- WHEN 'EVIDENCE' THEN CASE WHEN a.evidence_ok THEN 0 END WHEN 'FREQUENCY' THEN CASE WHEN a.frequency_ok THEN 0 END
+ WHEN 'EVIDENCE' THEN NULL WHEN 'FREQUENCY' THEN NULL
  WHEN 'ORDER' THEN order_amount-quote_amount WHEN 'CREDIT' THEN credit_applied-credit_issued
  WHEN 'RECEIVABLE' THEN unpaid ELSE effective_posted-expected END::bigint variance,
  expected::bigint expected,effective_posted::bigint posted
