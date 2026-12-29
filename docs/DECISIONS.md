@@ -16,7 +16,7 @@ source-system identifiers, effective-dated line versions, and independent valida
 The workbench uses integer cents, half-up rounding and explicit ACT/365, ACT/366
 or 30E/360 denominators (end date exclusive for actual-day conventions).
 These are modeled contract options, not universal billing rules.
-An approved $5 example materiality policy still requires explicit approval and
+The centrally configurable $5 example materiality routing policy still requires explicit approval and
 an adjustment; no automatic write-off is authorized.
 
 ## ADR-004 — Separate billing, order, credit and collections

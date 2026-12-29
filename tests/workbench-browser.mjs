@@ -16,6 +16,7 @@ try{
    assert.match(await p.locator('#resolution').textContent(),note==='Half correction'?/Pending Verification/:/Verified Closed/);
  }
  await p.getByRole('button',{name:'Batch & controls'}).click();
+ await p.locator('#policy').fill('0.00');await p.locator('#savePolicy').click();assert.match(await p.locator('#batchcontent').textContent(),/0 rounding candidates/);
  const [download]=await Promise.all([p.waitForEvent('download'),p.locator('#export').click()]);
  assert.equal(download.suggestedFilename(),'billing-review-workpaper.xlsx');
  await p.locator('#mode').selectOption('enterprise');assert.match(await p.locator('#status').textContent(),/50,000/);
