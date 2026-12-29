@@ -36,6 +36,9 @@ jobs:
           for i in {1..15}; do curl -fsS http://127.0.0.1:8765/web/ >/dev/null && break; sleep 1; done
           node tests/browser.mjs
           node tests/workbench-browser.mjs
+          WORKBENCH_SCREENSHOT_DIR="$RUNNER_TEMP/workbench-images" node scripts/capture_workbench.mjs
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,3 +47,4 @@ jobs:
             billing-demo.png
             billing-workbench.png
             billing-workbench-mobile.png
+            ${{ runner.temp }}/workbench-images/*.png
