@@ -34,8 +34,10 @@ jobs:
           node tests/browser.mjs
           node tests/workbench-browser.mjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: billing-demo
           path: |
             billing-demo.png
             billing-workbench.png
+            billing-workbench-mobile.png

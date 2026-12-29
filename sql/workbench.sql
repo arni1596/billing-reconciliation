@@ -57,3 +57,38 @@ CREATE TABLE wb_adjustment_events(
  reason text NOT NULL CHECK(length(trim(reason))>0), source_reference text,
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+
+-- Derived verification: only applied event rows contribute. This is a reference
+-- simulation; callers must enforce approval identity and permissions in production.
+CREATE VIEW wb_resolution AS
+WITH applied AS (
+ SELECT case_id,
+ coalesce(sum(amount_minor) FILTER(WHERE action IN ('Credit memo','Catch-up invoice','Policy write-off')),0) invoice_delta,
+ coalesce(sum(amount_minor) FILTER(WHERE action='Apply open credit'),0) credit_delta,
+ coalesce(sum(amount_minor) FILTER(WHERE action='Record payment'),0) payment_delta,
+ coalesce(sum(amount_minor) FILTER(WHERE action='Correct order amount' AND source_reference=n.payload->>'contract'),0) order_delta,
+ bool_or(action='Correct schedule frequency' AND source_reference=n.payload->>'expectedFrequency') frequency_ok,
+ bool_or(action='Correct scheduled rate' AND source_reference='rate:'||f.expected::text) rate_ok,
+ bool_or(action='Supply source evidence' AND source_reference=n.payload->>'contract') evidence_ok,
+ count(*) event_count
+ FROM wb_adjustment_events e JOIN wb_source n ON n.payload->>'id'=e.case_id
+ JOIN wb_findings f ON f.id=e.case_id
+ WHERE event_type='applied' GROUP BY case_id
+), residuals AS (
+ SELECT f.*,a.event_count,
+ CASE f.rule WHEN 'ORDER' THEN f.variance-coalesce(a.order_delta,0)
+ WHEN 'CREDIT' THEN f.variance+coalesce(a.credit_delta,0)
+ WHEN 'RECEIVABLE' THEN f.variance-coalesce(a.payment_delta,0)
+ WHEN 'EVIDENCE' THEN NULL WHEN 'FREQUENCY' THEN NULL
+ ELSE f.variance+coalesce(a.invoice_delta,0) END residual,
+ coalesce(a.frequency_ok,false) frequency_ok,coalesce(a.evidence_ok,false) evidence_ok,
+ (n.scheduled=f.expected OR coalesce(a.rate_ok,false)) schedule_ok
+ FROM wb_findings f JOIN wb_normalized n USING(id) LEFT JOIN applied a ON a.case_id=f.id
+)
+SELECT id,rule,residual,
+ CASE WHEN event_count IS NULL THEN 'Detected'
+ WHEN rule='FREQUENCY' AND frequency_ok THEN 'Verified Closed'
+ WHEN rule='EVIDENCE' AND evidence_ok THEN 'Verified Closed'
+ WHEN residual=0 AND (rule<>'RAMP' OR schedule_ok) THEN 'Verified Closed'
+ ELSE 'Pending Verification' END status
+FROM residuals;

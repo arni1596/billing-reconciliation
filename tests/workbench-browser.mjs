@@ -21,6 +21,6 @@ try{
  await p.locator('#mode').selectOption('enterprise');assert.match(await p.locator('#status').textContent(),/50,000/);
  await p.getByRole('button',{name:'Exception queue'}).click();
  await p.screenshot({path:'billing-workbench.png',fullPage:true});
- await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await p.setViewportSize({width:390,height:844});await p.screenshot({path:'billing-workbench-mobile.png',fullPage:true});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.deepEqual(errors,[]);
 }finally{await b.close();}

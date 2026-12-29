@@ -51,6 +51,28 @@ def pg_compare(rows, expected_cases, psql):
             script=path/'verify.sql'
             script.write_text((ROOT/'sql/workbench.sql').read_text()+f"\n\\copy wb_source(payload) FROM {quoted_path(path/'source.csv')} CSV\n\\copy (SELECT id,rule,variance,expected,posted FROM wb_findings ORDER BY id) TO {quoted_path(path/'result.csv')} CSV HEADER\n",encoding='utf-8')
             call([str(resolve_psql(psql)),'-Xq','-v','ON_ERROR_STOP=1','-d',dsn,'-f',str(script)],'Workbench PostgreSQL parity')
+            if len(rows)==12:
+                checks=path/'closure.sql'
+                checks.write_text("""
+DO $$
+DECLARE target text; v bigint; state text;
+BEGIN
+ SELECT id,variance INTO target,v FROM wb_findings WHERE rule='PRORATION';
+ INSERT INTO wb_adjustment_events(case_id,event_type,action,amount_minor,owner_team,reason)
+ VALUES(target,'proposed','Credit memo',-v,'Billing Ops','test proposal');
+ SELECT status INTO state FROM wb_resolution WHERE id=target;
+ IF state<>'Detected' THEN RAISE EXCEPTION 'Proposal changed source residual'; END IF;
+ INSERT INTO wb_adjustment_events(case_id,event_type,action,amount_minor,owner_team,reason)
+ VALUES(target,'applied','Credit memo',-v/2,'Billing Ops','test partial');
+ SELECT status INTO state FROM wb_resolution WHERE id=target;
+ IF state<>'Pending Verification' THEN RAISE EXCEPTION 'Partial correction incorrectly closed'; END IF;
+ INSERT INTO wb_adjustment_events(case_id,event_type,action,amount_minor,owner_team,reason)
+ VALUES(target,'applied','Credit memo',-(v-v/2),'Billing Ops','test final');
+ SELECT status INTO state FROM wb_resolution WHERE id=target;
+ IF state<>'Verified Closed' THEN RAISE EXCEPTION 'Exact correction did not close'; END IF;
+END $$;
+""",encoding='utf-8')
+                call([str(resolve_psql(psql)),'-Xq','-v','ON_ERROR_STOP=1','-d',dsn,'-f',str(checks)],'Workbench PostgreSQL closure checks')
         with (path/'result.csv').open(newline='',encoding='utf-8') as f:
             actual={r['id']:(r['rule'],int(r['variance']) if r['variance'] else None,int(r['expected']),int(r['posted'])) for r in csv.DictReader(f)}
         assert actual==expected_cases,'PostgreSQL vs browser mismatch'
